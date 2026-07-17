@@ -1,0 +1,19 @@
+{
+  "name": "ssms-ai-assistant",
+  "version": "1.0.0",
+  "description": "Interactive SQL Server assistant that gathers schema and builds AI prompt templates for stored procedures",
+  "type": "module",
+  "bin": {
+    "ssms-ai": "./src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "assist": "node src/index.js"
+  },
+  "dependencies": {
+    "mssql": "^11.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
