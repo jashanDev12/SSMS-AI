@@ -8,9 +8,12 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "assist": "node src/index.js"
+    "assist": "node src/index.js",
+    "analyze": "node src/commands/analyze-cli.js",
+    "test": "node --test"
   },
   "dependencies": {
+    "dotenv": "^17.4.2",
     "mssql": "^11.0.1"
   },
   "engines": {

@@ -27,7 +27,16 @@ Interactive tool that connects to your SQL Server (SSMS), asks which tables/proc
 ```powershell
 cd C:\Users\Jashan\Projects\ssms-ai-assistant
 npm install
+copy .env.example .env
 ```
+
+Set the SQL Server connection string in `.env`:
+
+```dotenv
+SQL_SERVER_CONNECTION_STRING=Server=localhost;Database=master;User Id=your_user;Password=your_password;Encrypt=true;TrustServerCertificate=true
+```
+
+The application never asks for or prints the password. Do not commit `.env`.
 
 ## Run
 
@@ -41,19 +50,53 @@ Or:
 node src/index.js
 ```
 
+## Analyze an existing stored procedure
+
+Save or export the procedure as a `.sql` file, then run:
+
+```powershell
+npm run analyze -- C:\path\to\procedure.sql
+```
+
+On macOS/Linux, SQL can also be piped through standard input:
+
+```bash
+cat procedure.sql | npm run analyze -- -
+```
+
+The analyzer creates two files in `output/`:
+
+- A Markdown report for people to review
+- A JSON evidence file for an AI application or another tool
+
+It detects procedure parameters, tables/views read and written, called procedures,
+transactions, error handling, dynamic SQL, temporary objects, branches, loops,
+cursors, result sets, and review warnings. This is static analysis: dynamic SQL,
+triggers, permissions, runtime data, and unresolved external objects can affect the
+real behavior.
+
 ## Typical flow
 
 ```
-1. Enter server name          → localhost  or  .\SQLEXPRESS  or  MYPC\INSTANCE
-2. Choose auth                → Windows (default) or SQL login
-3. Pick database              → from list or type name
-4. Task type                  → new SP / modify existing / both
-5. Select tables              → comma-separated numbers or names
-6. Select procedure(s)        → if modifying existing
-7. Fill requirements          → goal, params, rules, edge cases
-8. Review suggestions         → add missing related tables if prompted
-9. Get output file            → output/sp-prompt-<db>-<timestamp>.md
+1. Load connection string     → from .env
+2. Pick database              → from list or type name
+3. Task type                  → new SP / modify existing / both
+4. Select tables              → comma-separated numbers or names
+5. Select procedure(s)        → if modifying existing
+6. Fill requirements          → goal, params, rules, edge cases
+7. Review suggestions         → add missing related tables if prompted
+8. Get output file            → output/sp-prompt-<db>-<timestamp>.md
 ```
+
+## Architecture
+
+The CLI follows MVC separation:
+
+- `src/models/` contains SQL Server access, schema extraction, and analysis
+- `src/views/` contains terminal input and report rendering
+- `src/controllers/` coordinates connection and analysis workflows
+- `src/config/` loads environment-based configuration
+- `src/index.js` and `src/commands/` are entry points
 
 ## Output
 

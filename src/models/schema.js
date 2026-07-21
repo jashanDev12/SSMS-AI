@@ -1,4 +1,4 @@
-import { query } from "./db.js";
+import { query } from "./database.js";
 
 function splitName(fullName) {
   const parts = fullName.split(".").map((part) => part.replace(/[\[\]]/g, ""));
@@ -203,12 +203,11 @@ export async function getSampleRows(pool, tableName, rowLimit = 3) {
   const safeName = name.replace(/]/g, "]]");
 
   try {
-    const rows = await query(
+    return await query(
       pool,
       `SELECT TOP (@limit) * FROM [${safeSchema}].[${safeName}]`,
       { limit: rowLimit }
     );
-    return rows;
   } catch {
     return null;
   }

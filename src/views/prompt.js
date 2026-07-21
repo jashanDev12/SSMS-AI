@@ -60,7 +60,6 @@ export async function askMultiSelect(rl, title, items, allowCustom = true) {
 
     const parts = answer.split(",").map((part) => part.trim()).filter(Boolean);
     const selected = [];
-
     for (const part of parts) {
       if (/^\d+$/.test(part)) {
         const index = Number.parseInt(part, 10) - 1;
@@ -74,7 +73,6 @@ export async function askMultiSelect(rl, title, items, allowCustom = true) {
       }
       selected.push(part);
     }
-
     if (selected.length > 0) return [...new Set(selected)];
   }
 }
@@ -83,12 +81,10 @@ export async function askMultiline(rl, title, hint = "Finish with an empty line"
   console.log(`\n${title}`);
   console.log(`(${hint})`);
   const lines = [];
-
   while (true) {
     const line = await rl.question("> ");
     if (!line.trim()) break;
     lines.push(line);
   }
-
   return lines.join("\n");
 }

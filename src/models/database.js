@@ -1,8 +1,7 @@
 import sql from "mssql";
 
 export async function connect(config) {
-  const pool = await sql.connect(config);
-  return pool;
+  return sql.connect(config);
 }
 
 export async function testConnection(config) {

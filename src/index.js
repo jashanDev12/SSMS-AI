@@ -3,7 +3,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { connect, testConnection, listDatabases, sql } from "./db.js";
+import {
+  connect,
+  sql,
+} from "./models/database.js";
 import {
   listTables,
   listProcedures,
@@ -11,94 +14,34 @@ import {
   getProcedureDefinition,
   getTableSchema,
   getSampleRows,
-} from "./schema.js";
-import { analyzeRequirement } from "./analyzer.js";
-import { buildPromptMarkdown, buildRequirementsTemplate } from "./template.js";
+} from "./models/schema.js";
+import { analyzeRequirement } from "./models/analyzer.js";
+import {
+  buildPromptMarkdown,
+  buildRequirementsTemplate,
+} from "./views/template.js";
 import {
   createPrompt,
   ask,
-  askRequired,
   askYesNo,
   askChoice,
   askMultiSelect,
   askMultiline,
-} from "./prompt.js";
+} from "./views/prompt.js";
+import {
+  connectFromEnvironment,
+  selectDatabase,
+  buildDatabaseConnection,
+} from "./controllers/connection-controller.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
 
 function header(title) {
-  console.log("\n" + "=".repeat(60));
+  console.log(`\n${"=".repeat(60)}`);
   console.log(`  ${title}`);
   console.log("=".repeat(60));
-}
-
-async function buildConnectionConfig(rl) {
-  header("SQL Server Connection");
-
-  const server = await askRequired(rl, "Server name", "localhost");
-  const useWindowsAuth = await askYesNo(rl, "Use Windows Authentication?", true);
-
-  let config;
-  if (useWindowsAuth) {
-    config = {
-      server,
-      options: {
-        encrypt: true,
-        trustServerCertificate: true,
-        enableArithAbort: true,
-        trustedConnection: true,
-      },
-    };
-  } else {
-    const user = await askRequired(rl, "Username");
-    const password = await askRequired(rl, "Password");
-    config = {
-      server,
-      user,
-      password,
-      options: {
-        encrypt: true,
-        trustServerCertificate: true,
-        enableArithAbort: true,
-      },
-    };
-  }
-
-  console.log("\nConnecting...");
-  const test = await testConnection(config);
-  if (!test.ok) {
-    console.error(`\nConnection failed: ${test.error}`);
-    console.error("\nTips:");
-    console.error("- Check server name (e.g. localhost, .\\SQLEXPRESS, SERVER\\INSTANCE)");
-    console.error("- Ensure SQL Server allows remote/TCP connections");
-    console.error("- For Windows Auth, your Windows user needs access");
-    process.exit(1);
-  }
-
-  console.log("Connected successfully.\n");
-  return config;
-}
-
-async function chooseDatabase(rl, pool) {
-  const databases = await listDatabases(pool);
-  if (databases.length === 0) {
-    return askRequired(rl, "Database name");
-  }
-
-  console.log("\nAvailable databases:");
-  databases.forEach((db, i) => console.log(`  ${i + 1}. ${db}`));
-  console.log(`  ${databases.length + 1}. Enter custom database name`);
-
-  while (true) {
-    const answer = await ask(rl, "Select database number or type name");
-    const asNumber = Number.parseInt(answer, 10);
-    if (asNumber >= 1 && asNumber <= databases.length) return databases[asNumber - 1];
-    if (asNumber === databases.length + 1) return askRequired(rl, "Database name");
-    if (answer && !Number.isNaN(asNumber) === false && answer.length > 0) return answer;
-    console.log("Invalid selection.");
-  }
 }
 
 async function gatherRequirements(rl) {
@@ -153,14 +96,13 @@ async function main() {
   const rl = createPrompt();
 
   try {
-    const baseConfig = await buildConnectionConfig(rl);
-    let pool = await connect(baseConfig);
-
-    const database = await chooseDatabase(rl, pool);
-    await pool.close();
-
-    const config = { ...baseConfig, database };
-    pool = await connect(config);
+    const environmentConfig = await connectFromEnvironment();
+    const database = await selectDatabase(rl, environmentConfig.connectionString);
+    const databaseConnection = buildDatabaseConnection(
+      environmentConfig.connectionString,
+      database
+    );
+    const pool = await connect(databaseConnection);
 
     header(`Working in database: ${database}`);
 
@@ -274,7 +216,7 @@ async function main() {
     }
 
     const prompt = buildPromptMarkdown({
-      server: config.server,
+      server: environmentConfig.serverLabel,
       database,
       taskType,
       ...requirements,
