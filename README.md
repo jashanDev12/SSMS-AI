@@ -20,6 +20,8 @@ Interactive tool that connects to your SQL Server (SSMS), asks which tables/proc
 
 - **Node.js 18+**
 - **SQL Server** reachable from your machine
+- **Docker Desktop** (for local Neo4j)
+- **Ollama** installed natively ([ollama.com](https://ollama.com))
 - Network access to the server (same as SSMS)
 
 ## Setup
@@ -30,13 +32,42 @@ npm install
 copy .env.example .env
 ```
 
-Set the SQL Server connection string in `.env`:
+Set connection settings in `.env` (see `.env.example`):
 
 ```dotenv
 SQL_SERVER_CONNECTION_STRING=Server=localhost;Database=master;User Id=your_user;Password=your_password;Encrypt=true;TrustServerCertificate=true
+
+NEO4J_URI=bolt://localhost:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=changeme
+
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_EMBED_MODEL=nomic-embed-text
+OLLAMA_CHAT_MODEL=qwen2.5-coder:7b
 ```
 
 The application never asks for or prints the password. Do not commit `.env`.
+
+### Start Neo4j (Docker)
+
+```powershell
+npm run neo4j:up
+```
+
+Neo4j Browser: http://localhost:7474 (login with `NEO4J_USER` / `NEO4J_PASSWORD` from `.env`)
+
+### Pull Ollama models (native Windows)
+
+```powershell
+ollama pull nomic-embed-text
+ollama pull qwen2.5-coder:7b
+```
+
+Verify Ollama is running:
+
+```powershell
+curl http://localhost:11434/api/tags
+```
 
 ## Run
 
@@ -49,6 +80,38 @@ Or:
 ```powershell
 node src/index.js
 ```
+
+## Local RAG: sync schema and generate stored procedures
+
+This mode keeps schema knowledge in **Neo4j** (graph + vector index) and uses **Ollama** locally to generate T-SQL — no external AI API required.
+
+### 1. Sync database schema into Neo4j
+
+```powershell
+npm run sync
+```
+
+Options:
+
+```powershell
+npm run sync -- MyDatabase
+npm run sync -- --tables dbo.Customers,dbo.Orders
+npm run sync -- --tables-only
+npm run sync -- --procedures-only
+```
+
+### 2. Generate a stored procedure
+
+```powershell
+npm run generate
+```
+
+Follow the requirement prompts. Output files are written to `output/`:
+
+- `sp-generated-<db>-<timestamp>.sql` — T-SQL script
+- `sp-generated-<db>-<timestamp>.md` — explanation and retrieved context summary
+
+Re-run `npm run sync` after schema changes before generating again.
 
 ## Analyze an existing stored procedure
 
@@ -92,11 +155,12 @@ real behavior.
 
 The CLI follows MVC separation:
 
-- `src/models/` contains SQL Server access, schema extraction, and analysis
+- `src/models/` contains SQL Server access, schema extraction, analysis, Neo4j, Ollama, and RAG modules
 - `src/views/` contains terminal input and report rendering
-- `src/controllers/` coordinates connection and analysis workflows
+- `src/controllers/` coordinates connection, sync, and generation workflows
 - `src/config/` loads environment-based configuration
 - `src/index.js` and `src/commands/` are entry points
+- `docker-compose.yml` runs Neo4j locally for development
 
 ## Output
 
@@ -144,3 +208,18 @@ The prompt includes:
 **Table not found**
 - Include schema: `dbo.MyTable` not just `MyTable`
 - Type custom table name when selecting
+
+**Neo4j connection refused**
+- Run `npm run neo4j:up` and wait for the container to start
+- Confirm `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` in `.env` match `docker-compose.yml`
+
+**Ollama model not found**
+- Run `ollama pull nomic-embed-text` and `ollama pull qwen2.5-coder:7b`
+- Confirm `OLLAMA_EMBED_MODEL` and `OLLAMA_CHAT_MODEL` match installed model names
+
+**Embedding dimension mismatch**
+- `nomic-embed-text` produces 768-dimensional vectors
+- If you change `OLLAMA_EMBED_MODEL`, update the vector index dimensions in `src/models/neo4j-client.js` and re-sync
+
+**No synced knowledge for database**
+- Run `npm run sync` for the target database before `npm run generate`

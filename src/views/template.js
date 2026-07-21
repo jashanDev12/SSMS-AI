@@ -6,7 +6,7 @@ function formatColumns(columns) {
     .join("\n");
 }
 
-function formatTableSection(table, sampleRows) {
+export function formatTableSection(table, sampleRows) {
   const lines = [
     `### ${table.fullName}`,
     "",
